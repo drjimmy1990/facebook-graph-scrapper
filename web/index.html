@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FB GQL — Scraper Workbench &amp; API</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/static/styles.css?v=6" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-brand">
+      <span class="brand-mark" aria-hidden="true">GQL</span>
+      <div>
+        <h1 class="brand-title" data-i18n="brandTitle">Facebook GQL Workbench</h1>
+        <p class="brand-sub" data-i18n="brandSub">Paste any Facebook link or query · stream GraphQL live · call via REST API</p>
+      </div>
+    </div>
+    <div class="topbar-meta" id="workspaceStatus">
+      <button type="button" class="status-pill status-btn status-lang" id="langToggleBtn" title="Switch Language / تغيير اللغة">
+        عربي
+      </button>
+      <button type="button" class="status-pill status-btn status-muted" id="cookiePill" title="Click to update cookies">
+        Checking session…
+      </button>
+      <button type="button" class="status-pill status-btn status-warn" id="apiKeyPill" hidden title="Set API Key">
+        API Key Required
+      </button>
+      <span class="status-pill status-muted" id="cachePill">Cache: …</span>
+      <button type="button" class="status-pill status-btn status-mono" id="curlModalBtn" title="Copy REST API cURL snippet">
+        &lt;/&gt; API cURL
+      </button>
+      <a class="status-pill status-btn status-mono" href="/docs" target="_blank" rel="noopener noreferrer">
+        /docs ↗
+      </a>
+      <span class="status-pill status-mono" id="versionPill">v—</span>
+    </div>
+  </header>
+
+  <main class="workbench">
+    <!-- Left Control Rail -->
+    <aside class="control-rail">
+      <form id="scrapeForm" class="panel" autocomplete="off">
+        <div class="section-head">
+          <label for="targetInput" class="section-label" data-i18n="step1">1. Target URL or Query</label>
+          <span class="detect-badge" id="detectBadge">Auto</span>
+        </div>
+
+        <div class="input-wrap">
+          <input
+            id="targetInput"
+            name="input"
+            type="text"
+            dir="auto"
+            data-i18n-placeholder="inputPlaceholder"
+            placeholder="https://www.facebook.com/groups/... or search text"
+            spellcheck="false"
+            required
+          />
+          <button type="button" class="clear-btn" id="clearInputBtn" title="Clear input" hidden>&times;</button>
+        </div>
+
+        <p class="detect-caption" id="detectCaption" data-i18n="detectDefault">
+          Auto-detects Groups, Profiles, Posts, Reels, Marketplace, Search, Share links &amp; Ad Library.
+        </p>
+
+        <div class="presets">
+          <span class="presets-label" data-i18n="tryFast">Try fast:</span>
+          <button type="button" class="preset-chip" data-i18n="presetGroup" data-preset-input="https://www.facebook.com/groups/2781022932139267" data-preset-mode="auto">Working Memes Group</button>
+          <button type="button" class="preset-chip" data-i18n="presetProfile" data-preset-input="https://www.facebook.com/Ishowspeed" data-preset-mode="auto">IShowSpeed Profile</button>
+          <button type="button" class="preset-chip" data-i18n="presetPost" data-preset-input="https://web.facebook.com/groups/workingmemes/permalink/4874022799505926/" data-preset-mode="auto">Sample Post</button>
+          <button type="button" class="preset-chip" data-i18n="presetSearch" data-preset-input="python" data-preset-mode="search">Search Groups</button>
+          <button type="button" class="preset-chip" data-i18n="presetAds" data-preset-input="iphone" data-preset-mode="ads">Ad Library</button>
+          <button type="button" class="preset-chip" data-i18n="presetMarket" data-preset-input="iphone" data-preset-mode="marketplace">Marketplace</button>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="section-head">
+          <span class="section-label" data-i18n="step2">2. Mode</span>
+          <span class="section-hint" data-i18n="step2Hint">Override auto-detect if needed</span>
+        </div>
+        <div class="mode-tabs" id="modeTabs" role="tablist">
+          <button type="button" class="mode-tab active" data-mode="auto" data-i18n="modeAuto">Auto</button>
+          <button type="button" class="mode-tab" data-mode="group" data-i18n="modeGroup">Group</button>
+          <button type="button" class="mode-tab" data-mode="profile" data-i18n="modeProfile">Profile</button>
+          <button type="button" class="mode-tab" data-mode="post" data-i18n="modePost">Post</button>
+          <button type="button" class="mode-tab" data-mode="search" data-i18n="modeSearch">Search</button>
+          <button type="button" class="mode-tab" data-mode="ads" data-i18n="modeAds">Ads</button>
+          <button type="button" class="mode-tab" data-mode="marketplace" data-i18n="modeMarket">Market</button>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="section-head">
+          <span class="section-label" data-i18n="step3">3. Options</span>
+          <span class="section-hint" id="optionsModeLabel">Group options</span>
+        </div>
+
+        <div class="options-grid">
+          <!-- Feed type (Group & Profile) -->
+          <div class="field" data-modes="group,profile">
+            <label for="feedKind" data-i18n="optFeedTab">Feed Tab</label>
+            <select id="feedKind" name="feed_kind">
+              <option value="posts" selected data-i18n="optFeedPosts">Posts (Timeline)</option>
+              <option value="photos" data-i18n="optFeedPhotos">Photos</option>
+              <option value="videos" data-i18n="optFeedVideos">Videos / Reels</option>
+            </select>
+          </div>
+
+          <!-- Primary Limit -->
+          <div class="field" data-modes="group,profile,search,ads,marketplace">
+            <label for="limitInput" id="limitLabel">Max Posts</label>
+            <input id="limitInput" name="limit" type="number" min="0" max="200" value="10" />
+          </div>
+
+          <!-- Comments per post -->
+          <div class="field" data-modes="group,profile,post">
+            <label for="commentsLimit" id="commentsLabel">Comments / Post</label>
+            <input id="commentsLimit" name="comments_limit" type="number" min="0" max="100" value="0" />
+          </div>
+
+          <!-- Group members -->
+          <div class="field" data-modes="group">
+            <label for="membersLimit" data-i18n="optMembersLimit">Members Limit</label>
+            <input id="membersLimit" name="members_limit" type="number" min="0" max="200" value="0" />
+          </div>
+
+          <!-- Profile followers & followees -->
+          <div class="field" data-modes="profile">
+            <label for="followersLimit" data-i18n="optFollowersLimit">Followers Limit</label>
+            <input id="followersLimit" name="followers_limit" type="number" min="0" max="200" value="0" />
+          </div>
+          <div class="field" data-modes="profile">
+            <label for="followeesLimit" data-i18n="optFolloweesLimit">Followees Limit</label>
+            <input id="followeesLimit" name="followees_limit" type="number" min="0" max="200" value="0" />
+          </div>
+
+          <!-- Post reactors -->
+          <div class="field" data-modes="post">
+            <label for="reactorsLimit" data-i18n="optReactorsLimit">Reactors Limit</label>
+            <input id="reactorsLimit" name="reactors_limit" type="number" min="0" max="200" value="0" />
+          </div>
+
+          <!-- Search filter -->
+          <div class="field" data-modes="search">
+            <label for="filterType" data-i18n="optSearchFilter">Search Filter</label>
+            <select id="filterType" name="filter_type">
+              <option value="group" selected data-i18n="optSearchGroups">Groups</option>
+              <option value="profile" data-i18n="optSearchProfiles">Profiles</option>
+              <option value="page" data-i18n="optSearchPages">Pages</option>
+              <option value="post" data-i18n="optSearchPosts">Posts</option>
+              <option value="all" data-i18n="optSearchAll">All</option>
+            </select>
+          </div>
+
+          <!-- Ads options -->
+          <div class="field" data-modes="ads">
+            <label for="adStatus" data-i18n="optAdStatus">Ad Status</label>
+            <select id="adStatus" name="status">
+              <option value="ACTIVE" selected data-i18n="optAdActive">Active</option>
+              <option value="ALL" data-i18n="optAdAll">All</option>
+              <option value="INACTIVE" data-i18n="optAdInactive">Inactive</option>
+            </select>
+          </div>
+          <div class="field" data-modes="ads">
+            <label for="adCountry" data-i18n="optAdCountry">Country (ISO)</label>
+            <input id="adCountry" name="country" type="text" dir="ltr" value="ALL" placeholder="ALL, EG, US, SA" maxlength="4" />
+          </div>
+          <div class="field field-wide" data-modes="ads">
+            <label for="adPageId" data-i18n="optAdPageId">Filter Page ID (optional, 0 = all)</label>
+            <input id="adPageId" name="page_id" type="text" dir="ltr" value="0" placeholder="0" />
+          </div>
+
+          <!-- Marketplace options -->
+          <div class="field" data-modes="marketplace">
+            <label for="marketCity" data-i18n="optMarketCity">City Preset</label>
+            <select id="marketCity">
+              <option value="30.0444,31.2357" selected data-i18n="cityCairo">Cairo, EG</option>
+              <option value="31.2001,29.9187" data-i18n="cityAlex">Alexandria, EG</option>
+              <option value="24.7136,46.6753" data-i18n="cityRiyadh">Riyadh, SA</option>
+              <option value="25.2048,55.2708" data-i18n="cityDubai">Dubai, AE</option>
+              <option value="51.5074,-0.1278" data-i18n="cityLondon">London, UK</option>
+              <option value="40.7128,-74.0060" data-i18n="cityNY">New York, US</option>
+              <option value="custom" data-i18n="cityCustom">Custom Lat/Lng</option>
+            </select>
+          </div>
+          <div class="field" data-modes="marketplace">
+            <label for="marketRadius" data-i18n="optMarketRadius">Radius (km)</label>
+            <input id="marketRadius" name="marketplace_radius_km" type="number" min="1" max="1000" value="100" />
+          </div>
+          <div class="field" data-modes="marketplace">
+            <label for="marketLat" data-i18n="optMarketLat">Latitude</label>
+            <input id="marketLat" name="marketplace_lat" type="number" step="any" value="30.0444" />
+          </div>
+          <div class="field" data-modes="marketplace">
+            <label for="marketLng" data-i18n="optMarketLng">Longitude</label>
+            <input id="marketLng" name="marketplace_lng" type="number" step="any" value="31.2357" />
+          </div>
+          <div class="field" data-modes="marketplace">
+            <label for="marketPriceMin" data-i18n="optMarketPriceMin">Min Price</label>
+            <input id="marketPriceMin" name="marketplace_price_min" type="number" min="0" value="0" />
+          </div>
+          <div class="field" data-modes="marketplace">
+            <label for="marketPriceMax" data-i18n="optMarketPriceMax">Max Price (blank = any)</label>
+            <input id="marketPriceMax" name="marketplace_price_max" type="number" min="0" data-i18n-placeholder="anyPlaceholder" placeholder="Any" />
+          </div>
+          <div class="field" data-modes="marketplace">
+            <label for="marketCondition" data-i18n="optMarketCondition">Condition</label>
+            <select id="marketCondition" name="marketplace_condition">
+              <option value="" selected data-i18n="condAny">Any</option>
+              <option value="new" data-i18n="condNew">New</option>
+              <option value="used_like_new" data-i18n="condLikeNew">Used — Like New</option>
+              <option value="used_good" data-i18n="condGood">Used — Good</option>
+              <option value="used_fair" data-i18n="condFair">Used — Fair</option>
+            </select>
+          </div>
+          <div class="field" data-modes="marketplace">
+            <label for="marketSort" data-i18n="optMarketSort">Sort By</label>
+            <select id="marketSort" name="marketplace_sort_by">
+              <option value="" selected data-i18n="sortDefault">Default</option>
+              <option value="CREATION_TIME_DESCEND" data-i18n="sortNewest">Newest First</option>
+              <option value="PRICE_ASCEND" data-i18n="sortPriceAsc">Price: Low → High</option>
+              <option value="PRICE_DESCEND" data-i18n="sortPriceDesc">Price: High → Low</option>
+              <option value="DISTANCE_ASCEND" data-i18n="sortNearest">Nearest First</option>
+            </select>
+          </div>
+          <div class="field field-wide" data-modes="marketplace">
+            <label for="marketDays" data-i18n="optMarketDays">Listed in last N days (optional)</label>
+            <input id="marketDays" name="marketplace_last_n_days" type="number" min="1" max="365" data-i18n-placeholder="anyPlaceholder" placeholder="Any" />
+          </div>
+
+          <!-- Toggles -->
+          <label class="toggle-row field-wide" data-modes="group,profile,post">
+            <input id="includeReplies" type="checkbox" name="include_replies" />
+            <span data-i18n="optIncludeReplies">Include comment replies (up to 3 per comment)</span>
+          </label>
+
+          <label class="toggle-row field-wide" data-modes="group,profile,marketplace">
+            <input id="fullMetadata" type="checkbox" name="full_metadata" />
+            <span data-i18n="optFullMeta">Fetch full metadata per item (slower, extra call each)</span>
+          </label>
+
+          <label class="toggle-row field-wide" data-modes="search">
+            <input id="exactMatch" type="checkbox" name="exact_match" />
+            <span data-i18n="optExactMatch">Exact match query</span>
+          </label>
+        </div>
+
+        <details class="advanced-box">
+          <summary data-i18n="optSafetySummary">Safety &amp; Network (Delay / Proxy)</summary>
+          <div class="options-grid" style="margin-top: 10px;">
+            <div class="field">
+              <label for="delaySec" data-i18n="optDelaySec">Delay / req (sec ±35%)</label>
+              <input id="delaySec" name="delay_sec" type="number" min="0" max="30" step="0.5" value="1.5" />
+            </div>
+            <div class="field">
+              <label for="proxyInput" data-i18n="optProxy">Proxy URL (optional)</label>
+              <input id="proxyInput" name="proxy" type="text" dir="ltr" placeholder="http://user:pass@host:port" />
+            </div>
+          </div>
+        </details>
+
+        <div class="divider"></div>
+
+        <div class="auth-box">
+          <label class="auth-switch">
+            <input id="useCookies" type="checkbox" name="use_cookies" checked />
+            <div class="auth-switch-text">
+              <strong data-i18n="useCookiesTitle">Use Saved Cookie Account</strong>
+              <small id="authHint" data-i18n="useCookiesDefaultHint">Recommended — required for Groups, Members &amp; private access.</small>
+            </div>
+          </label>
+          <div class="account-picker-row" id="accountPickerRow" hidden>
+            <select id="accountSelect" aria-label="Active Facebook account"></select>
+            <button type="button" class="btn btn-outline btn-compact" id="manageAccountsBtn" data-i18n="manageAccounts">Manage</button>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button type="submit" class="btn btn-primary" id="startBtn">
+            <span class="btn-dot"></span>
+            <span data-i18n="runScrape">Run Scrape</span>
+          </button>
+          <button type="button" class="btn btn-stop" id="stopBtn" data-i18n="stopScrape" hidden>
+            Stop Scrape
+          </button>
+        </div>
+      </form>
+
+      <!-- Live Telemetry Panel -->
+      <section class="panel telemetry-panel" aria-live="polite">
+        <div class="section-head">
+          <span class="section-label" data-i18n="liveActivity">Live Activity</span>
+          <span class="mono-stat" id="liveTimer" data-i18n="idle">Idle</span>
+        </div>
+
+        <div class="discovery-bar" id="discoveryBar" hidden>
+          <div class="discovery-head">
+            <span id="discoveryLabel">Discovering doc_id…</span>
+            <span class="mono-stat" id="discoveryPct">0%</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="discoveryFill" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="log-stream" id="logStream" dir="ltr">
+          <div class="log-empty" data-i18n="logWaiting">Waiting to run. Cached GraphQL ops run in seconds; first-time ops auto-discover their doc_id.</div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Right Specimen Stream -->
+    <section class="results-pane">
+      <!-- Error Banner -->
+      <div class="error-banner" id="errorBanner" hidden>
+        <div class="error-head">
+          <strong id="errorCode">Error</strong>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <button type="button" class="btn btn-outline" id="errorCookiesBtn" data-i18n="updateCookies" hidden>Update Cookies</button>
+            <button type="button" class="error-close" id="errorClose">&times;</button>
+          </div>
+        </div>
+        <p id="errorMessage"></p>
+        <p class="error-hint" id="errorHint" hidden></p>
+      </div>
+
+      <!-- Empty State -->
+      <div class="empty-state" id="emptyState">
+        <div class="empty-eyebrow" data-i18n="emptyEyebrow">WORKBENCH &amp; DOCKER REST API</div>
+        <h2 data-i18n="emptyTitle">Paste any Facebook link on the left to test the GraphQL scraper.</h2>
+        <p data-i18n="emptyDesc">
+          Stream items live, filter results by keyword or phone/links, paginate deeper with Load More,
+          export CSV/JSON, or copy the API cURL snippet to call this service from n8n or any backend.
+        </p>
+
+        <div class="cap-grid">
+          <article class="cap-card">
+            <span class="cap-tag" data-i18n="capGroupTag">GROUP</span>
+            <h3 data-i18n="capGroupTitle">Groups &amp; Feeds</h3>
+            <p data-i18n="capGroupDesc">Metadata, posts, photos, videos, comments, nested replies, and group members.</p>
+            <code dir="ltr">facebook.com/groups/&lt;id-or-name&gt;</code>
+          </article>
+          <article class="cap-card">
+            <span class="cap-tag" data-i18n="capProfileTag">PROFILE</span>
+            <h3 data-i18n="capProfileTitle">Profiles, Contacts &amp; Followers</h3>
+            <p data-i18n="capProfileDesc">About info, phones, emails, WhatsApp, socials, posts, reels, followers &amp; followees.</p>
+            <code dir="ltr">facebook.com/&lt;username&gt;</code>
+          </article>
+          <article class="cap-card">
+            <span class="cap-tag" data-i18n="capMarketTag">MARKETPLACE</span>
+            <h3 data-i18n="capMarketTitle">Listings &amp; Local Search</h3>
+            <p data-i18n="capMarketDesc">Scrape listing details or search by city, radius, price range, condition &amp; sort order.</p>
+            <code dir="ltr">facebook.com/marketplace/item/&lt;id&gt;</code>
+          </article>
+          <article class="cap-card">
+            <span class="cap-tag" data-i18n="capApiTag">REST API</span>
+            <h3 data-i18n="capApiTitle">Sync &amp; Async Endpoints</h3>
+            <p data-i18n="capApiDesc">Call POST /api/v1/scrape directly or inspect interactive OpenAPI docs at /docs.</p>
+            <code dir="ltr">POST /api/v1/scrape</code>
+          </article>
+        </div>
+      </div>
+
+      <!-- Active / Finished Results Workspace -->
+      <div id="resultsWorkspace" hidden>
+        <div class="results-toolbar">
+          <div class="toolbar-stats">
+            <span class="run-badge" id="runStatusBadge">RUNNING</span>
+            <span class="toolbar-count"><strong id="itemCount">0</strong> <span data-i18n="itemsWord">items</span></span>
+            <span class="toolbar-sep">·</span>
+            <span class="mono-stat" id="toolbarElapsed">0.0s</span>
+          </div>
+
+          <div class="toolbar-actions">
+            <div class="segmented" role="group" aria-label="View mode">
+              <button type="button" class="seg-btn active" data-view="cards" data-i18n="viewCards">Cards</button>
+              <button type="button" class="seg-btn" data-view="json" data-i18n="viewJson">Raw JSON</button>
+            </div>
+            <button type="button" class="btn btn-outline" id="copyJsonBtn" data-i18n="copyJson">Copy JSON</button>
+            <a class="btn btn-outline" id="downloadJsonBtn" href="#" download data-i18n="downloadJson" hidden>JSON</a>
+            <a class="btn btn-outline" id="downloadCsvBtn" href="#" download data-i18n="downloadCsv" hidden>CSV (Excel)</a>
+          </div>
+        </div>
+
+        <!-- Target Metadata Card -->
+        <div id="metadataCard" class="meta-card" hidden></div>
+
+        <!-- Live Filter Bar -->
+        <div id="filterBar" class="filter-bar" hidden>
+          <input
+            id="filterQuery"
+            type="text"
+            dir="auto"
+            data-i18n-placeholder="filterPlaceholder"
+            placeholder="Filter results by keyword, author, location…"
+          />
+          <input
+            id="filterMinReactions"
+            type="number"
+            min="0"
+            data-i18n-placeholder="minReactPlaceholder"
+            placeholder="Min 👍"
+            title="Minimum reactions"
+          />
+          <label class="filter-check">
+            <input id="filterLeadsOnly" type="checkbox" />
+            <span data-i18n="filterLeadsOnly">Phone / Link only</span>
+          </label>
+          <span class="mono-stat" id="filterCount"></span>
+        </div>
+
+        <!-- Cards Container -->
+        <div id="cardsView" class="cards-list"></div>
+
+        <!-- Load More Pagination -->
+        <div id="loadMoreWrap" class="load-more-wrap" hidden>
+          <button type="button" class="btn btn-outline btn-load-more" id="loadMoreBtn" data-i18n="loadMore">
+            Load Next Batch →
+          </button>
+        </div>
+
+        <!-- Raw JSON Container -->
+        <pre id="rawJsonView" class="raw-json-view" dir="ltr" hidden></pre>
+      </div>
+    </section>
+  </main>
+
+  <!-- Multi-Account Cookies Modal -->
+  <div class="modal-backdrop" id="cookiesModal" hidden>
+    <div class="modal-card modal-lg" role="dialog" aria-modal="true" aria-labelledby="cookiesModalTitle">
+      <div class="modal-head">
+        <h3 id="cookiesModalTitle" data-i18n="cookiesModalTitle">Facebook Accounts &amp; Cookies Manager</h3>
+        <button type="button" class="error-close" data-close-modal="cookiesModal">&times;</button>
+      </div>
+
+      <!-- Saved Accounts List -->
+      <div class="accounts-section">
+        <div class="accounts-head">
+          <span class="section-label" id="savedAccountsTitle" data-i18n="savedAccountsTitle">Saved Accounts</span>
+          <button type="button" class="btn btn-outline btn-compact" id="enableAutoRotateBtn" data-i18n="enableAutoRotate" hidden>
+            Enable Auto-Rotate
+          </button>
+        </div>
+        <div class="accounts-list" id="accountsList"></div>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- Add / Update Account Form -->
+      <div class="section-head" style="margin-bottom:6px;">
+        <span class="section-label" data-i18n="addAccountHeading">Add or Update Account</span>
+      </div>
+      <p class="modal-desc" style="margin-top:0;" data-i18n="cookiesModalDesc">
+        Paste cookies from facebook.com in any format: Cookie-Editor JSON array, {"c_user":"...","xs":"..."}, or raw header c_user=...; xs=.... Saving cookies for the same Facebook UID updates that account; a new UID adds a new account.
+      </p>
+
+      <div class="options-grid" style="margin-bottom:10px;">
+        <div class="field">
+          <label for="accountLabelInput" data-i18n="accountLabelField">Account Name (optional)</label>
+          <input id="accountLabelInput" type="text" dir="auto" data-i18n-placeholder="accountLabelPlaceholder" placeholder="e.g. Main Account 1" />
+        </div>
+        <div class="field">
+          <label for="accountProxyInput" data-i18n="accountProxyField">Account Proxy (optional)</label>
+          <input id="accountProxyInput" type="text" dir="ltr" placeholder="http://user:pass@host:port" />
+        </div>
+      </div>
+
+      <textarea
+        id="cookiesTextarea"
+        rows="7"
+        dir="ltr"
+        data-i18n-placeholder="cookiesPlaceholder"
+        placeholder='Paste JSON array, {"c_user":"...","xs":"..."}, or raw c_user=...; xs=...; datr=...; sb=...'
+        spellcheck="false"
+      ></textarea>
+      <p class="modal-feedback" id="cookiesFeedback" hidden></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" id="verifyCookiesBtn" data-i18n="verifyLive">Verify Live</button>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-outline" data-close-modal="cookiesModal" data-i18n="close">Close</button>
+          <button type="button" class="btn btn-primary" style="width:auto;" id="saveCookiesBtn" data-i18n="saveAccount">Add / Save Account</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- API Key Modal -->
+  <div class="modal-backdrop" id="apiKeyModal" hidden>
+    <div class="modal-card modal-sm" role="dialog" aria-modal="true" aria-labelledby="apiKeyModalTitle">
+      <div class="modal-head">
+        <h3 id="apiKeyModalTitle" data-i18n="apiKeyModalTitle">Server API Key</h3>
+        <button type="button" class="error-close" data-close-modal="apiKeyModal">&times;</button>
+      </div>
+      <p class="modal-desc" data-i18n="apiKeyModalDesc">
+        This deployment requires an API_KEY. It is stored only in your browser and sent via X-API-Key.
+      </p>
+      <input id="apiKeyInput" type="password" dir="ltr" class="modal-input" data-i18n-placeholder="apiKeyPlaceholder" placeholder="Paste API key…" />
+      <div class="modal-actions" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-outline" data-close-modal="apiKeyModal" data-i18n="cancel">Cancel</button>
+        <button type="button" class="btn btn-primary" style="width:auto;" id="saveApiKeyBtn" data-i18n="saveKey">Save Key</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- cURL API Snippet Modal -->
+  <div class="modal-backdrop" id="curlModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="curlModalTitle">
+      <div class="modal-head">
+        <h3 id="curlModalTitle" data-i18n="curlModalTitle">REST API Snippet (Current Settings)</h3>
+        <button type="button" class="error-close" data-close-modal="curlModal">&times;</button>
+      </div>
+      <p class="modal-desc" data-i18n="curlModalDesc">
+        Call POST /api/v1/scrape synchronously from n8n, Python, Node, or curl (returns JSON + next_cursor_state). Full schema at /docs.
+      </p>
+      <pre id="curlSnippetPre" class="item-json" dir="ltr" style="max-height: 360px;"></pre>
+      <div class="modal-actions" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-outline" data-close-modal="curlModal" data-i18n="close">Close</button>
+        <button type="button" class="btn btn-primary" style="width:auto;" id="copyCurlBtn" data-i18n="copyCurl">Copy cURL</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js?v=5"></script>
+</body>
+</html>

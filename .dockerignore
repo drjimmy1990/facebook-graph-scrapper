@@ -1,0 +1,15 @@
+.git/
+.gitignore
+.venv/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+tests/
+output/
+data/
+graphql_debug/
+facebook_cookies.json
+accounts.json
+facebook_state.json
+.env
+*.log

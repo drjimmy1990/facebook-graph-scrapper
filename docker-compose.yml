@@ -1,0 +1,25 @@
+services:
+  fb-gql-scraper:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: fb-gql-scraper
+    restart: unless-stopped
+    ports:
+      - "${BIND_HOST:-0.0.0.0}:${PORT:-8765}:8000"
+    environment:
+      DATA_DIR: /data
+      API_KEY: "${API_KEY:-}"
+      CORS_ORIGINS: "${CORS_ORIGINS:-*}"
+      DEFAULT_PROXY: "${DEFAULT_PROXY:-}"
+      MAX_CONCURRENT_JOBS: "${MAX_CONCURRENT_JOBS:-4}"
+      # Optional: bootstrap cookies via env var on first boot
+      FACEBOOK_COOKIES_JSON: "${FACEBOOK_COOKIES_JSON:-}"
+    volumes:
+      - ./data:/data
+    healthcheck:
+      test: ["CMD", "/app/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Sensitive session, account & scraper cache files
+facebook_cookies.json
+*cookies*.json
+accounts.json
+facebook_state.json
+*.json.tmp
+graphql_debug/
+output/
+data/
+.env
+.env.*
+!.env.example
